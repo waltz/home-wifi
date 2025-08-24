@@ -1,0 +1,54 @@
+#!/bin/bash
+
+# Home WiFi Ansible Apply Script
+# This script applies configuration changes to all OpenWRT devices
+
+set -e  # Exit on any error
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
+
+# Script directory
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
+
+echo -e "${GREEN}Home WiFi Configuration Apply${NC}"
+echo "================================"
+
+# Check if inventory file exists
+if [ ! -f "$PROJECT_DIR/inventory" ]; then
+    echo -e "${RED}Error: inventory file not found!${NC}"
+    echo "Please create an inventory file with your OpenWRT device IP addresses."
+    echo "Example:"
+    echo "192.168.1.1"
+    echo "192.168.1.2"
+    exit 1
+fi
+
+# Check if main.yml exists
+if [ ! -f "$PROJECT_DIR/main.yml" ]; then
+    echo -e "${RED}Error: main.yml playbook not found!${NC}"
+    exit 1
+fi
+
+# Check if ansible-playbook is available
+if ! command -v ansible-playbook &> /dev/null; then
+    echo -e "${RED}Error: ansible-playbook command not found!${NC}"
+    echo "Please install Ansible first."
+    exit 1
+fi
+
+echo -e "${YELLOW}Running Ansible playbook...${NC}"
+echo ""
+
+# Change to project directory and run ansible-playbook
+cd "$PROJECT_DIR"
+
+# Run the playbook with the inventory file
+ansible-playbook -i inventory main.yml "$@"
+
+echo ""
+echo -e "${GREEN}Configuration apply completed!${NC}"

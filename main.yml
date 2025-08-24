@@ -13,6 +13,11 @@
     ansible_ssh_pipelining: true
 
   tasks:
+    - name: Bootstrap python3 package
+      raw: opkg update && opkg install python3
+      ignore_errors: yes
+      changed_when: false
+
     - name: Test connectivity to OpenWRT device
       ping:
 
