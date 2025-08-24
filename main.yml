@@ -29,16 +29,93 @@
       debug:
         msg: "{{ openwrt_info.stdout_lines }}"
 
-    - name: Backup current wireless config
+    - name: Create timestamped backup of current wireless config
       fetch:
         src: /etc/config/wireless
-        dest: ./backups/{{ inventory_hostname }}/
-        flat: no
+        dest: ./backups/{{ inventory_hostname }}/wireless-{{ lookup('pipe', 'date +%s') }}
+        flat: yes
 
-    - name: Get current wireless status
+    - name: Get current wireless status (before changes)
       command: wifi status
-      register: wifi_status
+      register: wifi_status_before
 
-    - name: Display WiFi status
+    - name: Display current WiFi status
       debug:
-        var: wifi_status.stdout_lines
+        var: wifi_status_before.stdout_lines
+
+    - name: Copy new wireless configuration to device
+      copy:
+        src: ./wireless
+        dest: /etc/config/wireless.new
+        owner: root
+        group: root
+        mode: "0644"
+      register: wireless_copy_result
+
+    - name: Validate new wireless configuration syntax
+      command: uci -f /etc/config/wireless.new show wireless
+      register: wireless_validation
+      failed_when: wireless_validation.rc != 0
+      ignore_errors: yes
+
+    - name: Handle validation failure - restore backup and fail
+      block:
+        - name: Remove invalid config file
+          file:
+            path: /etc/config/wireless.new
+            state: absent
+
+        - name: Fail with validation error message
+          fail:
+            msg: "Wireless configuration validation failed: {{ wireless_validation.stderr }}"
+      when: wireless_validation.rc != 0
+
+    - name: Apply validated wireless configuration
+      command: mv /etc/config/wireless.new /etc/config/wireless
+      when: wireless_validation.rc == 0
+
+    - name: Reload wireless configuration
+      command: /etc/init.d/network reload
+      register: network_reload_result
+      failed_when: network_reload_result.rc != 0
+      ignore_errors: yes
+      when: wireless_validation.rc == 0
+
+    - name: Wait for wireless to stabilize
+      wait_for:
+        timeout: 10
+      when: wireless_validation.rc == 0 and network_reload_result.rc == 0
+
+    - name: Verify wireless interfaces are up
+      command: wifi status
+      register: wifi_status_after
+      when: wireless_validation.rc == 0 and network_reload_result.rc == 0
+
+    - name: Handle network reload failure - restore backup
+      block:
+        - name: Get most recent backup file
+          shell: ls -t ./backups/{{ inventory_hostname }}/wireless-* | head -1
+          delegate_to: localhost
+          register: latest_backup
+          become: no
+
+        - name: Restore previous wireless configuration
+          copy:
+            src: "{{ latest_backup.stdout }}"
+            dest: /etc/config/wireless
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: Reload restored configuration
+          command: /etc/init.d/network reload
+
+        - name: Fail with reload error message
+          fail:
+            msg: "Network reload failed, restored previous configuration: {{ network_reload_result.stderr }}"
+      when: wireless_validation.rc == 0 and network_reload_result.rc != 0
+
+    - name: Display final WiFi status
+      debug:
+        var: wifi_status_after.stdout_lines
+      when: wireless_validation.rc == 0 and network_reload_result.rc == 0
