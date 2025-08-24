@@ -1,0 +1,39 @@
+---
+- name: Configure OpenWRT WiFi devices
+  hosts: openwrt
+  gather_facts: false
+
+  vars:
+    ansible_user: root
+    ansible_connection: ssh
+    ansible_python_interpreter: /usr/bin/python3
+    ansible_host_key_checking: false
+    ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o ControlMaster=auto -o ControlPersist=60s"
+    ansible_timeout: 30
+    ansible_ssh_pipelining: true
+
+  tasks:
+    - name: Test connectivity to OpenWRT device
+      ping:
+
+    - name: Get system info
+      command: cat /etc/openwrt_release
+      register: openwrt_info
+
+    - name: Display OpenWRT version
+      debug:
+        msg: "{{ openwrt_info.stdout_lines }}"
+
+    - name: Backup current wireless config
+      fetch:
+        src: /etc/config/wireless
+        dest: ./backups/{{ inventory_hostname }}/
+        flat: no
+
+    - name: Get current wireless status
+      command: wifi status
+      register: wifi_status
+
+    - name: Display WiFi status
+      debug:
+        var: wifi_status.stdout_lines

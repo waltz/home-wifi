@@ -1,0 +1,52 @@
+# Ansible inventory files (may contain sensitive IP addresses)
+inventory
+hosts
+*.ini
+
+# Ansible vault files
+*.vault
+vault_*
+
+# SSH keys
+*.pem
+*.key
+id_rsa*
+*.pub
+
+# Backup files
+backups/
+*.backup
+*.bak
+
+# Log files
+*.log
+ansible.log
+
+# Temporary files
+*.tmp
+*.temp
+.ansible/
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Editor files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+*.sublime-*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
