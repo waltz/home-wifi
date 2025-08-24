@@ -29,6 +29,13 @@
       debug:
         msg: "{{ openwrt_info.stdout_lines }}"
 
+    - name: Debug host variables
+      debug:
+        msg:
+          - "Host: {{ inventory_hostname }}"
+          - "Wireless channels: {{ wireless_channels | default('NOT LOADED') }}"
+          - "AP location: {{ ap_location | default('NOT SET') }}"
+
     - name: Create timestamped backup of current wireless config
       fetch:
         src: /etc/config/wireless
@@ -43,9 +50,9 @@
       debug:
         var: wifi_status_before.stdout_lines
 
-    - name: Copy new wireless configuration to device
-      copy:
-        src: ./wireless
+    - name: Generate host-specific wireless configuration
+      template:
+        src: ./templates/wireless.j2
         dest: /etc/config/wireless.new
         owner: root
         group: root
@@ -114,6 +121,24 @@
           fail:
             msg: "Network reload failed, restored previous configuration: {{ network_reload_result.stderr }}"
       when: wireless_validation.rc == 0 and network_reload_result.rc != 0
+
+    - name: Check channel assignments for roaming issues
+      shell: |
+        echo "=== Channel Assignment Check ==="
+        uci show wireless | grep -E "(channel|band)" | sort
+        echo ""
+        echo "=== Current Channel Usage ==="
+        iw dev | grep -E "(Interface|channel)"
+        echo ""
+        echo "=== 802.11r/k/v Status ==="
+        uci show wireless | grep -E "(ieee80211r|rrm_|bss_transition|mobility_domain)"
+      register: roaming_diagnostics
+      when: wireless_validation.rc == 0 and network_reload_result.rc == 0
+
+    - name: Display roaming diagnostics
+      debug:
+        msg: "{{ roaming_diagnostics.stdout_lines }}"
+      when: wireless_validation.rc == 0 and network_reload_result.rc == 0
 
     - name: Display final WiFi status
       debug:

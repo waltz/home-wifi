@@ -3,6 +3,9 @@ inventory
 hosts
 *.ini
 
+# Host-specific variables
+host_vars/
+
 # Ansible vault files
 *.vault
 vault_*
